@@ -20,6 +20,7 @@ from homeassistant.components.light import (
 )
 from homeassistant.components.media_player import (
     ATTR_MEDIA_VOLUME_LEVEL,
+    MediaPlayerEntityFeature,
 )
 from homeassistant.components.media_player import (
     DOMAIN as MEDIA_PLAYER_DOMAIN,
@@ -28,6 +29,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_SUPPORTED_FEATURES,
+    SERVICE_MEDIA_STOP,
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
     SERVICE_VOLUME_SET,
@@ -305,7 +307,7 @@ class AlarmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Stop a running wake-up and arm the alarm again."""
         await self._async_cancel_tasks()
         self._snooze_until = None
-        await self._async_turn_off_player()
+        await self._async_stop_player()
         await self._async_finish_lights()
         self.hass.bus.async_fire(EVENT_STOPPED, self._event_data())
         self.status = STATUS_ARMED
@@ -317,7 +319,7 @@ class AlarmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Silence the alarm and let it come back after the snooze time."""
         minutes = int(self.settings.get(SET_SNOOZE_MINUTES, 9))
         await self._async_cancel_tasks()
-        await self._async_turn_off_player()
+        await self._async_stop_player()
         self._snooze_until = dt_util.now() + timedelta(minutes=minutes)
         self.hass.bus.async_fire(
             EVENT_SNOOZED, {**self._event_data(), "minutes": minutes}
@@ -484,7 +486,7 @@ class AlarmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_end_run(self, *, turn_off: bool) -> None:
         """Wind the wake-up down and arm the alarm for the next day."""
         if turn_off:
-            await self._async_turn_off_player()
+            await self._async_stop_player()
         await self._async_finish_lights()
         self.hass.bus.async_fire(EVENT_STOPPED, self._event_data())
         self._alarm_task = None
@@ -601,17 +603,27 @@ class AlarmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             await asyncio.sleep(0.5)
 
-    async def _async_turn_off_player(self) -> None:
-        """Switch the player off."""
-        try:
-            await self.hass.services.async_call(
-                MEDIA_PLAYER_DOMAIN,
-                SERVICE_TURN_OFF,
-                {ATTR_ENTITY_ID: self.player},
-                blocking=True,
-            )
-        except HomeAssistantError as err:
-            _LOGGER.warning("%s: could not switch the player off: %s", self.name, err)
+    async def _async_stop_player(self) -> None:
+        """Stop the music, and switch the player off when it can be switched off.
+
+        Music Assistant only offers turn_off on players that have a power
+        control. Many do not, and those would simply keep playing.
+        """
+        services = [SERVICE_MEDIA_STOP]
+        state = self.hass.states.get(self.player)
+        features = state.attributes.get(ATTR_SUPPORTED_FEATURES, 0) if state else 0
+        if features & MediaPlayerEntityFeature.TURN_OFF:
+            services.append(SERVICE_TURN_OFF)
+        for service in services:
+            try:
+                await self.hass.services.async_call(
+                    MEDIA_PLAYER_DOMAIN,
+                    service,
+                    {ATTR_ENTITY_ID: self.player},
+                    blocking=True,
+                )
+            except HomeAssistantError as err:
+                _LOGGER.warning("%s: %s failed on the player: %s", self.name, service, err)
 
     async def _async_play_media(self) -> bool:
         """Start the selected radio station or playlist."""

@@ -27,7 +27,7 @@ device and its own entities:
 | `select` **Wake-up sound** | Every radio station and playlist in your Music Assistant library |
 | `number` **Volume** | The volume it ends up at |
 | `number` **Fade-in** | Minutes the volume takes to climb there; `0` starts at full volume |
-| `number` **Stop after** | Minutes after which the player switches itself off |
+| `number` **Stop after** | Minutes after which the music stops |
 | `number` **Snooze time** | Minutes a snooze lasts |
 | `switch` **Wake-up light** | Whether the lights come on at all |
 | `number` **Light head start** | Minutes the light starts before the music |
@@ -47,8 +47,8 @@ device and its own entities:
    ten steps across the fade-in.
 3. **Pausing on the player itself counts as "I'm up"**: the ramp stops and the
    player is left alone.
-4. **After "stop after" minutes** the player switches off, and the lights go out
-   if you asked for that.
+4. **After "stop after" minutes** the music stops, the player switches off if it
+   supports that, and the lights go out if you asked for that.
 
 If the player is unavailable, or Music Assistant cannot start the selected item,
 the wake-up is abandoned, a `music_assistant_alarm_failed` event is fired and —
