@@ -104,6 +104,11 @@ START_GRACE_SECONDS = 90
 PLAY_RETRIES = 3
 
 
+def settings_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store that holds the settings of one alarm."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+
+
 class _WakeUpEnded(Exception):
     """The wake-up has already been wound down, e.g. after a failure report."""
 
@@ -125,9 +130,7 @@ class AlarmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.status: str = STATUS_OFF
         self.media_options: list[str] = []
         self._media_uris: dict[str, str] = {}
-        self._store = Store[dict[str, Any]](
-            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
-        )
+        self._store = settings_store(hass, entry.entry_id)
         self._unsub_alarm: Any = None
         self._unsub_light: Any = None
         self._alarm_task: asyncio.Task | None = None

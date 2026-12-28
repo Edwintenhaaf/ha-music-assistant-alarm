@@ -20,7 +20,7 @@ from .const import (
     SERVICE_STOP,
     SERVICE_TRIGGER,
 )
-from .coordinator import AlarmCoordinator
+from .coordinator import AlarmCoordinator, settings_store
 
 type AlarmConfigEntry = ConfigEntry[AlarmCoordinator]
 
@@ -60,6 +60,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmConfigEntry) -> bo
     if unloaded:
         await entry.runtime_data.async_shutdown()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AlarmConfigEntry) -> None:
+    """Delete the stored settings of an alarm that is removed."""
+    await settings_store(hass, entry.entry_id).async_remove()
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: AlarmConfigEntry) -> None:
